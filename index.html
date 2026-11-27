@@ -268,7 +268,7 @@ td.cero { color: var(--muted); opacity: .6; }
 .form-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .form-edit .ancho { grid-column: 1 / -1; }
 .form-edit .botones { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
-.form-edit[hidden] { display: none; }
+.form-edit[hidden], .campo[hidden] { display: none; }
 #rpForm { margin: 10px 0 4px; }
 #rPendientes .tj-nombre span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #rPendientes .der { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -565,13 +565,13 @@ body::after { right: 0; transform: scaleY(-1); }
   <div class="vista" data-vista="cuentas" hidden>
     <div class="panel-head">
       <h2>Cuentas</h2>
-      <span class="hint">Cobros, pagos y gastos se descuentan solos. Lo que pases a soles, regístralo con Recibir de Cuenta sueldo.</span>
+      <span class="hint">Cobros, pagos y gastos se descuentan solos. Lo que pases a soles, regístralo con Recibir de Sueldo USD.</span>
     </div>
     <section class="fichas" id="cuentas" aria-label="Cuentas"></section>
     <section class="panel banda" style="--c: var(--accent)">
       <div class="panel-head">
         <h2>Colchón</h2>
-        <span class="hint">Se queda en la Cuenta sueldo</span>
+        <span class="hint">Se queda en Sueldo USD</span>
       </div>
       <ul class="filas" id="cColFilas"></ul>
       <div class="barra"><i id="cColBar"></i></div>
@@ -783,8 +783,8 @@ body::after { right: 0; transform: scaleY(-1); }
       <button class="pop-cerrar" id="prCerrar" type="button" aria-label="Cerrar">×</button>
     </div>
     <form class="form-edit" id="prForm" novalidate>
-      <div class="campo"><label for="prSoles">Soles recibidos</label><input id="prSoles" type="number" step="0.01" min="0.01" inputmode="decimal"></div>
-      <div class="campo"><label for="prTc">Tipo de cambio</label><input id="prTc" type="number" step="0.001" min="0.001" inputmode="decimal"></div>
+      <div class="campo"><label for="prSoles" id="prSolesLbl">Soles recibidos</label><input id="prSoles" type="number" step="0.01" min="0.01" inputmode="decimal"></div>
+      <div class="campo" id="prTcCampo"><label for="prTc">Tipo de cambio</label><input id="prTc" type="number" step="0.001" min="0.001" inputmode="decimal"></div>
       <p class="hint ancho" id="prDolares"></p>
       <p class="msg err ancho" id="prMsg" role="status"></p>
       <div class="botones">
@@ -844,14 +844,17 @@ body::after { right: 0; transform: scaleY(-1); }
       { id: 'seguros', nombre: 'Seguros' },
       { id: 'suscripciones', nombre: 'Suscripciones' },
       { id: 'cuotas', nombre: 'Cuotas' },
-      { id: 'cargos', nombre: 'Cargos de tarjeta' } ] },
+      { id: 'cargos', nombre: 'Cargos de tarjeta' },
+      { id: 'intereses', nombre: 'Intereses' } ] },
     { capa: 2, nombre: 'Variable necesaria', corto: 'Var. necesaria', cats: [
       { id: 'combustible', nombre: 'Combustible' },
       { id: 'comida', nombre: 'Supermercado y bodega' },
       { id: 'salud', nombre: 'Salud' },
       { id: 'lavado', nombre: 'Lavado de moto' },
       { id: 'estacionamiento', nombre: 'Estacionamiento necesario' },
-      { id: 'cuidado', nombre: 'Cuidado personal' } ] },
+      { id: 'cuidado', nombre: 'Cuidado personal' },
+      { id: 'deporte', nombre: 'Fútbol y deporte' },
+      { id: 'regalos', nombre: 'Regalos' } ] },
     { capa: 3, nombre: 'Discrecional', cats: [
       { id: 'restaurantes', nombre: 'Restaurantes y cafés' },
       { id: 'compras', nombre: 'Ropa y compras' },
@@ -859,10 +862,7 @@ body::after { right: 0; transform: scaleY(-1); }
       { id: 'viajes', nombre: 'Viajes' },
       { id: 'cine', nombre: 'Salidas y entretenimiento' },
       { id: 'antojos', nombre: 'Antojos' },
-      { id: 'deporte', nombre: 'Fútbol y deporte' },
       { id: 'estacionamiento_salidas', nombre: 'Estacionamiento en salidas' },
-      { id: 'regalos', nombre: 'Regalos' },
-      { id: 'intereses', nombre: 'Intereses' },
       { id: 'sin_detalle', nombre: 'Sin detalle' } ] },
     { capa: 4, nombre: 'Anual o irregular', corto: 'Anual o irreg.', cats: [
       { id: 'gimnasio', nombre: 'Gimnasio y suplementos' },
@@ -914,10 +914,10 @@ body::after { right: 0; transform: scaleY(-1); }
   // Solo el dinero para vivir: el de inversion y negocios queda fuera de la pagina.
   // soles: cuenta en soles (las demas, en dolares); obj: nombre del nivel que debe mantener la cuenta
   var CUENTAS = [
-    { tipo: 'operativa', nombre: 'Cuenta sueldo', grupo: 'Dólares', color: 'var(--accent)', fn: 'Recibe el sueldo, paga la parte en dólares de las tarjetas y guarda la Reserva y el colchón.' },
-    { tipo: 'yape', nombre: 'BCP (Yape)', grupo: 'Uso diario', color: 'var(--c5)', soles: true, fn: 'Paga BCP y SIP en soles, y tus gastos con Yape.', obj: 'Bolsillo' },
+    { tipo: 'operativa', nombre: 'Sueldo USD', grupo: 'Dólares', color: 'var(--accent)', fn: 'Recibe el sueldo, paga la parte en dólares de las tarjetas y guarda la Reserva y el colchón.' },
+    { tipo: 'yape', nombre: 'Sueldo PEN (Yape)', grupo: 'Soles', color: 'var(--c5)', soles: true, fn: 'Tu cuenta en soles (BCP). Recibe lo que cambias de Sueldo USD y lo que llega de Inversión. Paga BCP y SIP en soles, y tus gastos con Yape.', obj: 'Bolsillo' },
     { tipo: 'plin', nombre: 'Interbank (Plin)', grupo: 'Uso diario', color: 'var(--c6)', soles: true, fn: 'Paga Interbank y BBVA en soles, y tus gastos con Plin.', obj: 'Bolsillo' },
-    { tipo: 'reserva', nombre: 'Reserva', grupo: 'Capa 4', color: 'var(--warn)', soles: true, fn: 'Sobre dentro de la Cuenta sueldo: lo que apartas para gastos anuales o irregulares (capa 4).', obj: 'Objetivo' }
+    { tipo: 'reserva', nombre: 'Reserva', grupo: 'Capa 4', color: 'var(--warn)', soles: true, fn: 'Sobre dentro de Sueldo USD: lo que apartas para gastos anuales o irregulares (capa 4).', obj: 'Objetivo' }
   ];
   // Datos personales: viven en Supabase (ajustes.datos), nunca en este archivo. Los llena aplicarDatos.
   // PREVISTOS: gastos de capa 4 en soles { nombre, cat, monto, meses, prox }; prox es mes o dia exacto.
@@ -996,8 +996,9 @@ body::after { right: 0; transform: scaleY(-1); }
     porConfirmar: [], // gastos que dejo el agente; no cuentan en los saldos hasta confirmarlos
     verConfirmar: false,
     recordatorios: [], // pendientes libres del Resumen: { id, texto, monto (S/, 0 = sin monto), fecha ('' = sin fecha) }
+    entradasInv: [], // dinero que llego de Mundo Inversion para pagar sus compras con tarjeta: { fecha, monto, moneda, cuenta }
     c4Anio: 0, c4Ciclo: null, // año a la vista y ciclo tocado ('2027-01': el que empieza en enero)
-    recibir: null, // 'yape' o 'plin': ventana para registrar lo que llega de la Cuenta sueldo
+    recibir: null, // 'yape' o 'plin': ventana para registrar lo que llega de Sueldo USD
     pagados: {}, // estados de cuenta pagados antes de su fecha: 'tarjeta|fechaDePago' -> dia del pago
     capa: 0, // filtro de la pestaña Gastos: 0 = todas
     modo: 'cargando'
@@ -1094,7 +1095,7 @@ body::after { right: 0; transform: scaleY(-1); }
   function fijoRecibido(a, b) {
     return state.ingresos.filter(function (x) { return x.recurrente && x.real && x.real >= a && x.real <= b; })[0];
   }
-  // Colchon: Cuenta sueldo + Yape + Plin, menos los estados ya cerrados que debe pagar el sueldo recibido,
+  // Colchon: Sueldo USD + Yape + Plin, menos los estados ya cerrados que debe pagar el sueldo recibido,
   // la Reserva y los bolsillos. Si ese sueldo aun no llega, los estados no se restan; tampoco el ciclo
   // abierto: los paga un sueldo futuro. Contra 2 meses de gastos basicos.
   function etiquetaColchon() { return 'Colchón (' + Math.round(COLCHON_PCT * 100) + '%)'; }
@@ -1350,7 +1351,8 @@ body::after { right: 0; transform: scaleY(-1); }
         d.obj ? h('div', { class: 'barra' }, h('i', { id: 'cBar' + t })) : null,
         d.obj ? h('small', { id: 'cPct' + t }) : null,
         h('small', { id: 'cAct' + t }),
-        d.obj === 'Bolsillo' ? h('button', { type: 'button', class: 'btn recibir', 'data-t': t, text: 'Recibir de Cuenta sueldo' }) : null));
+        d.obj === 'Bolsillo' ? h('button', { type: 'button', class: 'btn recibir', 'data-t': t, text: 'Recibir de Sueldo USD' }) : null,
+        t === 'yape' || t === 'operativa' ? h('button', { type: 'button', class: 'btn recibir', 'data-t': t, 'data-inv': '1', text: 'Entrada de Inversión' }) : null));
     });
   }
 
@@ -1440,7 +1442,7 @@ body::after { right: 0; transform: scaleY(-1); }
     $('repTitulo').textContent = 'Reparto sugerido de ' + dinero(x.monto, mon) + ' · ' + x.fuente;
     filas($('repFilas'), rows);
     $('repNota').textContent = 'Es una sugerencia: no mueve dinero.' + (cambio && mon === 'USD' ? ' Cambia unos ' + dinero(cambio, mon) + ' a soles.' : '') +
-      ' Lo que no pasa a Yape o Plin se queda en la Cuenta sueldo.' +
+      ' Lo que no pasa a Yape o Plin se queda en Sueldo USD.' +
       (x.recurrente ? '' : ' El freelance no sube tu presupuesto del mes.');
   }
 
@@ -2178,7 +2180,7 @@ body::after { right: 0; transform: scaleY(-1); }
   }
   function datosActuales() {
     return { ingresos: state.ingresos, cuentas: state.cuentas, previstos: PREVISTOS, ingresoFijo: INGRESO_FIJO,
-      topes: { capa3: TOPE_CAPA3, restaurantes: TOPE_RESTAURANTES }, tc: state.config.tc, pagados: state.pagados, recordatorios: state.recordatorios };
+      topes: { capa3: TOPE_CAPA3, restaurantes: TOPE_RESTAURANTES }, tc: state.config.tc, pagados: state.pagados, recordatorios: state.recordatorios, entradasInv: state.entradasInv };
   }
   function aplicarDatos(d) {
     var topes = d.topes || {};
@@ -2193,6 +2195,7 @@ body::after { right: 0; transform: scaleY(-1); }
     state.config.tc = d.tc > 0 ? d.tc : CONFIG_DEF.tc;
     state.pagados = d.pagados || {};
     state.recordatorios = d.recordatorios || [];
+    state.entradasInv = d.entradasInv || [];
   }
   // Se llama al final de cada render: si algo cambio, lo sube. Solo con la nube ya cargada,
   // para no pisar tus datos con un estado vacio.
@@ -2426,12 +2429,16 @@ body::after { right: 0; transform: scaleY(-1); }
   $('prCerrar').addEventListener('click', cerrarRecibir);
   $('prCancelar').addEventListener('click', cerrarRecibir);
   // Solo registra el movimiento: la transferencia real se hace en el banco
-  function abrirRecibir(t) {
-    state.recibir = t;
+  // inv: dinero que llega de Mundo Inversion para pagar sus compras con tarjeta; sube el saldo pero no es ingreso
+  function abrirRecibir(t, inv) {
+    state.recibir = t; state.recibirInv = !!inv;
     state.verConfirmar = false;
-    $('prTitulo').textContent = 'Recibir en ' + (t === 'yape' ? 'Yape' : 'Plin');
+    $('prTitulo').textContent = inv ? 'Entrada de Inversión en ' + (t === 'yape' ? 'Sueldo PEN' : 'Sueldo USD') : 'Recibir en ' + (t === 'yape' ? 'Sueldo PEN' : 'Plin');
+    $('prSolesLbl').textContent = inv && t === 'operativa' ? 'Dólares recibidos' : 'Soles recibidos';
+    $('prTcCampo').hidden = !!inv;
     $('prSoles').value = ''; $('prTc').value = state.config.tc; $('prMsg').textContent = '';
-    calcularRecibir();
+    if (inv) $('prDolares').textContent = 'No cuenta como ingreso. Luego márcalo en el puente entre mundos.';
+    else calcularRecibir();
     render();
     $('prSoles').focus();
   }
@@ -2440,15 +2447,26 @@ body::after { right: 0; transform: scaleY(-1); }
     return soles > 0 && tc > 0 ? Math.round(soles / tc * 100) / 100 : 0;
   }
   function calcularRecibir() {
-    $('prDolares').textContent = 'Saldrán ' + dinero(dolaresRecibir(), 'USD') + ' de la Cuenta sueldo, que tiene ' + dinero(state.cuentas.operativa.USD, 'USD') + '.';
+    if (state.recibirInv) return;
+    $('prDolares').textContent = 'Saldrán ' + dinero(dolaresRecibir(), 'USD') + ' de Sueldo USD, que tiene ' + dinero(state.cuentas.operativa.USD, 'USD') + '.';
   }
   $('prSoles').addEventListener('input', calcularRecibir);
   $('prTc').addEventListener('input', calcularRecibir);
   $('prForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var t = state.recibir, usd = dolaresRecibir(), soles = Math.round(parseFloat($('prSoles').value) * 100) / 100;
+    if (state.recibirInv) {
+      if (!(soles > 0)) { $('prMsg').textContent = 'Escribe el monto.'; return; }
+      var mon = t === 'operativa' ? 'USD' : 'PEN', previo = JSON.stringify(state.cuentas), n = state.entradasInv.length;
+      moverSaldo(t, mon, soles);
+      state.entradasInv.push({ fecha: ymd(new Date()), monto: soles, moneda: mon, cuenta: t });
+      state.recibir = null;
+      render();
+      avisar(dinero(soles, mon) + ' de Inversión. Márcalo en el puente.', function () { state.cuentas = JSON.parse(previo); state.entradasInv.length = n; render(); });
+      return;
+    }
     if (!usd) { $('prMsg').textContent = 'Escribe los soles y el tipo de cambio.'; return; }
-    if (usd > state.cuentas.operativa.USD) { $('prMsg').textContent = 'No alcanza: la Cuenta sueldo tiene ' + dinero(state.cuentas.operativa.USD, 'USD') + '.'; return; }
+    if (usd > state.cuentas.operativa.USD) { $('prMsg').textContent = 'No alcanza: Sueldo USD tiene ' + dinero(state.cuentas.operativa.USD, 'USD') + '.'; return; }
     var antes = JSON.stringify(state.cuentas);
     moverSaldo('operativa', 'USD', -usd);
     moverSaldo(t, 'PEN', soles);
@@ -2481,7 +2499,7 @@ body::after { right: 0; transform: scaleY(-1); }
       return;
     }
     b = ev.target.closest('.recibir');
-    if (b) { abrirRecibir(b.getAttribute('data-t')); return; }
+    if (b) { abrirRecibir(b.getAttribute('data-t'), b.hasAttribute('data-inv')); return; }
     if (ev.target.closest('.ver-capa4')) {
       state.verCapa4 = !state.verCapa4; state.c4Anio = inicioPeriodo(new Date()).getFullYear(); state.c4Ciclo = null;
       state.diaSel = null; state.capaDe = null; state.verLista = false; state.verConfirmar = false;
@@ -2594,7 +2612,7 @@ body::after { right: 0; transform: scaleY(-1); }
     if (!b) return;
     var k = b.getAttribute('data-k'), hacer = !b.hasAttribute('data-deshacer');
     var e = estados().filter(function (x) { return x.k === k; })[0], signo = hacer ? -1 : 1;
-    // Los soles salen de la cuenta que paga esa tarjeta; los dolares, de la Cuenta sueldo
+    // Los soles salen de la cuenta que paga esa tarjeta; los dolares, de Sueldo USD
     if (e && e.PEN) moverSaldo(PAGA_CON[e.tarjeta], 'PEN', signo * e.PEN);
     if (e && e.USD) moverSaldo('operativa', 'USD', signo * e.USD);
     if (hacer) state.pagados[k] = ymd(new Date());
@@ -2696,7 +2714,7 @@ body::after { right: 0; transform: scaleY(-1); }
     if (g.tarjeta === 't7') moverSaldo('plin', 'PEN', -signo * soles);
     if (CAPA_DE_CAT[g.cat] === 4) moverSaldo('reserva', 'PEN', signo > 0 ? -Math.min(state.cuentas.reserva.PEN, soles) : soles);
   }
-  // Un cobro entra a la Cuenta sueldo; el ingreso fijo ademas llena la Reserva del mes
+  // Un cobro entra a Sueldo USD; el ingreso fijo ademas llena la Reserva del mes
   function sumarCobro(x) {
     moverSaldo('operativa', 'USD', convA(x.monto, x.moneda, 'USD'));
     if (x.recurrente) moverSaldo('reserva', 'PEN', provision('PEN'));
