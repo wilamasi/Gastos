@@ -485,9 +485,7 @@ body::after { right: 0; transform: scaleY(-1); }
       <button class="tab" type="button" data-ir="ingresos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7 9l5 5 5-5M4 20h16"/></svg>Ingresos</button>
     </nav>
     <div class="mon" role="group" aria-label="Moneda">
-      <button class="chip" type="button" data-mon="PEN">Soles</button>
-      <button class="chip" type="button" data-mon="USD">Dólares</button>
-      <label class="tc" title="Tipo de cambio: soles por dólar">TC <input id="tc" type="number" step="0.001" min="0.001" inputmode="decimal" aria-label="Tipo de cambio, soles por dólar"></label>
+      <label class="tc" title="Tipo de cambio de tu último cambio real; se actualiza solo al pasar dólares a soles">TC <input id="tc" type="number" step="0.001" min="0.001" inputmode="decimal" aria-label="Tipo de cambio, soles por dólar"></label>
     </div>
   </div>
   <p class="demo" id="demoAviso" hidden>Datos locales de tus estados de cuenta (datos-locales.json). Lo que agregues o borres aquí no se guarda.</p>
@@ -921,7 +919,7 @@ body::after { right: 0; transform: scaleY(-1); }
     { tipo: 'operativa', nombre: 'Sueldo USD', grupo: 'Dólares', color: 'var(--accent)', fn: 'Recibe el sueldo, paga la parte en dólares de las tarjetas y guarda la Reserva y el colchón.' },
     { tipo: 'yape', nombre: 'Sueldo PEN (Yape)', grupo: 'Soles', color: 'var(--c5)', soles: true, fn: 'Tu cuenta en soles (BCP). Recibe lo que cambias de Sueldo USD y lo que llega de Inversión. Paga BCP y SIP en soles, y tus gastos con Yape.', obj: 'Bolsillo' },
     { tipo: 'plin', nombre: 'Interbank (Plin)', grupo: 'Uso diario', color: 'var(--c6)', soles: true, fn: 'Paga Interbank y BBVA en soles, y tus gastos con Plin.', obj: 'Bolsillo' },
-    { tipo: 'reserva', nombre: 'Reserva', grupo: 'Capa 4', color: 'var(--warn)', soles: true, fn: 'Sobre dentro de Sueldo USD: lo que apartas para gastos anuales o irregulares (capa 4).', obj: 'Objetivo' }
+    { tipo: 'reserva', nombre: 'Reserva', grupo: 'Capa 4', color: 'var(--warn)', fn: 'Sobre dentro de Sueldo USD: lo que apartas para gastos anuales o irregulares (capa 4).', obj: 'Objetivo' }
   ];
   // Datos personales: viven en Supabase (ajustes.datos), nunca en este archivo. Los llena aplicarDatos.
   // PREVISTOS: gastos de capa 4 en soles { nombre, cat, monto, meses, prox }; prox es mes o dia exacto.
@@ -987,7 +985,7 @@ body::after { right: 0; transform: scaleY(-1); }
     nombres: NOMBRES_DEF.slice(),
     inicio: inicioPeriodo(hoy),
     diaSel: null,
-    moneda: leerPref('moneda') === 'USD' ? 'USD' : 'PEN', // moneda que se muestra: 'PEN' | 'USD'
+    moneda: 'PEN', // gastos, capas y topes se ven en soles; cada cuenta en su propia moneda
     config: JSON.parse(JSON.stringify(CONFIG_DEF)),
     cuentas: {}, // por tipo: { PEN, USD, objetivo, actualizado }
     ingresos: [], // { id, monto, moneda, fuente, esperada, real (null = pendiente), recurrente }
@@ -1229,9 +1227,6 @@ body::after { right: 0; transform: scaleY(-1); }
     $('totalOtra').textContent = 'Además: ' + dinero(suma(todos.filter(function (g) { return monedaDe(g) === otra; })), otra);
     // Linea fija (vacia si no hay nada) para que los recuadros no se muevan al cambiar de moneda
     $('totalFuera').textContent = fuera ? 'Incluye ' + dinero(fuera) + ' fuera del presupuesto' : '\u00a0';
-    document.querySelectorAll('.mon .chip').forEach(function (b) {
-      b.setAttribute('aria-pressed', b.getAttribute('data-mon') === state.moneda ? 'true' : 'false');
-    });
     document.querySelectorAll('#filtroCapa .chip').forEach(function (b) {
       b.setAttribute('aria-pressed', +b.getAttribute('data-capa') === state.capa ? 'true' : 'false');
     });
@@ -1324,12 +1319,12 @@ body::after { right: 0; transform: scaleY(-1); }
       var convierte = mon === 'PEN' ? c.USD : c.PEN;
       $('cTotLbl' + t).textContent = 'Total en ' + (mon === 'PEN' ? 'soles' : 'dólares') +
         (convierte ? ' · TC ' + state.config.tc : '');
-      if (d.obj) {
-        var meta = convA(c.objetivo, 'PEN', mon);
+      if (d.obj && t !== 'yape') {
+        var meta = c.objetivo; // cada objetivo en la moneda de su cuenta
         var pct = meta > 0 ? Math.max(0, tot) / meta * 100 : 0;
         $('cBar' + t).style.width = Math.min(100, pct).toFixed(1) + '%';
         $('cPct' + t).textContent = (meta > 0 ? Math.round(pct) + '% del ' + d.obj.toLowerCase() : 'Sin ' + d.obj.toLowerCase()) +
-          (t === 'reserva' ? ' · aparta ' + dinero(provision('PEN'), 'PEN') + ' al mes' : '');
+          (t === 'reserva' ? ' · aparta ' + dinero(provision('USD'), 'USD') + ' al mes' : '');
       }
       var dias = c.actualizado ? Math.floor((hoyD - deYmd(c.actualizado)) / 864e5) : null;
       var act = $('cAct' + t);
@@ -1354,8 +1349,8 @@ body::after { right: 0; transform: scaleY(-1); }
         h('div', { class: 'ficha-pie' }, h('span', { class: 'eyebrow', id: 'cTotLbl' + t }), h('span', { class: 'num', id: 'cTot' + t })),
         h('div', { class: 'aj-gen' }, d.soles ? campo(t, 'PEN', 'Saldo en soles') : campo(t, 'USD', 'Saldo en dólares')),
         d.obj ? campo(t, 'objetivo', d.obj) : null,
-        d.obj ? h('div', { class: 'barra' }, h('i', { id: 'cBar' + t })) : null,
-        d.obj ? h('small', { id: 'cPct' + t }) : null,
+        d.obj && t !== 'yape' ? h('div', { class: 'barra' }, h('i', { id: 'cBar' + t })) : null,
+        d.obj && t !== 'yape' ? h('small', { id: 'cPct' + t }) : null,
         h('small', { id: 'cAct' + t }),
         d.obj === 'Bolsillo' ? h('button', { type: 'button', class: 'btn recibir', 'data-t': t, text: 'Recibir de Sueldo USD' }) : null,
         t === 'yape' || t === 'operativa' ? h('button', { type: 'button', class: 'btn recibir', 'data-t': t, 'data-inv': '1', text: 'Entrada de Inversión' }) : null));
@@ -1626,7 +1621,7 @@ body::after { right: 0; transform: scaleY(-1); }
     GRUPOS.forEach(function (g) {
       if (!g.capa) return;
       var s = porCapa[g.capa];
-      var base = g.capa === 4 ? 'En Reserva: ' + dineroCorto(saldoDe('reserva')) : 'Proyección: ' + dineroCorto(proyCapa[g.capa]);
+      var base = g.capa === 4 ? 'En Reserva: ' + dineroCorto(saldoDe('reserva', 'USD'), 'USD') : 'Proyección: ' + dineroCorto(proyCapa[g.capa]);
       var pct = g.capa === 3 ? (tope > 0 ? s / tope * 100 : 0) : (total > 0 ? s / total * 100 : 0);
       var nota = g.capa === 3 ? Math.round(pct) + '% de ' + dineroCorto(tope) : Math.round(pct) + '% del periodo';
       cont.appendChild(h('div', { class: 'tj ficha capa-f' + (g.capa === 3 && s > tope ? ' excede' : ''), style: '--c: ' + COLOR_CAPA[g.capa] + '; --b: ' + BARRA_CAPA[g.capa] },
@@ -2203,6 +2198,9 @@ body::after { right: 0; transform: scaleY(-1); }
     state.recordatorios = d.recordatorios || [];
     state.entradasInv = d.entradasInv || [];
     state.cambios = d.cambios || [];
+    // La Reserva paso a dolares: lo que tenia en soles se convierte una sola vez
+    var rs = state.cuentas.reserva;
+    if (rs.PEN) { rs.USD = Math.round((rs.USD + rs.PEN / state.config.tc) * 100) / 100; rs.PEN = 0; }
   }
   // Se llama al final de cada render: si algo cambio, lo sube. Solo con la nube ya cargada,
   // para no pisar tus datos con un estado vacio.
@@ -2490,13 +2488,14 @@ body::after { right: 0; transform: scaleY(-1); }
     }
     if (!usd) { $('prMsg').textContent = 'Escribe los soles y el tipo de cambio.'; return; }
     if (usd > state.cuentas.operativa.USD) { $('prMsg').textContent = 'No alcanza: Sueldo USD tiene ' + dinero(state.cuentas.operativa.USD, 'USD') + '.'; return; }
-    var antes = JSON.stringify(state.cuentas), nc = state.cambios.length;
+    var antes = JSON.stringify(state.cuentas), nc = state.cambios.length, tcAntes = state.config.tc;
     moverSaldo('operativa', 'USD', -usd);
     moverSaldo(t, 'PEN', soles);
     state.cambios.push({ fecha: ymd(new Date()), usd: usd, soles: soles, tc: parseFloat($('prTc').value), a: t });
+    state.config.tc = parseFloat($('prTc').value); // las sumas de soles con dolares usan el TC real del ultimo cambio
     state.recibir = null;
     render();
-    avisar(dinero(soles, 'PEN') + ' recibidos por ' + dinero(usd, 'USD') + '.', function () { state.cuentas = JSON.parse(antes); state.cambios.length = nc; render(); });
+    avisar(dinero(soles, 'PEN') + ' recibidos por ' + dinero(usd, 'USD') + '.', function () { state.cuentas = JSON.parse(antes); state.cambios.length = nc; state.config.tc = tcAntes; render(); });
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
@@ -2608,16 +2607,6 @@ body::after { right: 0; transform: scaleY(-1); }
     state.capa = +b.getAttribute('data-capa');
     if (state.cat && state.capa && CAPA_DE_CAT[state.cat] !== state.capa) state.cat = null;
     state.diaSel = null;
-    render();
-  });
-
-  document.querySelector('.mon').addEventListener('click', function (ev) {
-    var b = ev.target.closest('.chip');
-    if (!b) return;
-    state.moneda = b.getAttribute('data-mon');
-    guardarPref('moneda', state.moneda);
-    $('fMoneda').value = state.moneda;
-    ajustarMoneda();
     render();
   });
 
@@ -2736,12 +2725,13 @@ body::after { right: 0; transform: scaleY(-1); }
     var soles = convA(Number(g.monto) || 0, monedaDe(g), 'PEN');
     if (g.tarjeta === 't6') moverSaldo('yape', 'PEN', -signo * soles);
     if (g.tarjeta === 't7') moverSaldo('plin', 'PEN', -signo * soles);
-    if (CAPA_DE_CAT[g.cat] === 4) moverSaldo('reserva', 'PEN', signo > 0 ? -Math.min(state.cuentas.reserva.PEN, soles) : soles);
+    var usd = convA(soles, 'PEN', 'USD');
+    if (CAPA_DE_CAT[g.cat] === 4) moverSaldo('reserva', 'USD', signo > 0 ? -Math.min(state.cuentas.reserva.USD, usd) : usd);
   }
   // Un cobro entra a Sueldo USD; el ingreso fijo ademas llena la Reserva del mes
   function sumarCobro(x) {
     moverSaldo('operativa', 'USD', convA(x.monto, x.moneda, 'USD'));
-    if (x.recurrente) moverSaldo('reserva', 'PEN', provision('PEN'));
+    if (x.recurrente) moverSaldo('reserva', 'USD', provision('USD'));
   }
   // Aviso con boton Deshacer por 8 segundos, en computadora y celular
   var deshacer = null, avisoT;
@@ -2834,7 +2824,6 @@ body::after { right: 0; transform: scaleY(-1); }
     };
     var boton = ev.target.querySelector('button[type="submit"]');
     boton.disabled = true;
-    state.moneda = g.moneda; // mostrar la moneda del gasto recien guardado
     store.add(g).then(function () {
       $('fMonto').value = ''; $('fNota').value = ''; $('fSiguiente').checked = false;
       mensaje('Guardado: ' + dinero(monto, g.moneda) + ' en ' + CAT_NOMBRE[g.cat] + '.');
