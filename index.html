@@ -253,6 +253,9 @@ td.cero { color: var(--muted); opacity: .6; }
 .ver-lista { margin-left: auto; white-space: nowrap; }
 .recibir { white-space: nowrap; }
 #prForm { padding: 12px 14px; }
+#prHist { padding: 0 14px 12px; }
+#prHist .filas li { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; font-size: 13px; }
+#prHist .filas .num { overflow: hidden; text-overflow: ellipsis; }
 .pop-chico .filas { padding: 4px 14px 10px; }
 .pop-chico .filas .tj-nombre span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Yape y Plin: botones en su recuadro de Gastos y resaltado */
@@ -792,6 +795,7 @@ body::after { right: 0; transform: scaleY(-1); }
         <button type="submit" class="btn primary">Registrar</button>
       </div>
     </form>
+    <div id="prHist"></div>
   </div>
 
   <div class="pop pop-chico" id="popCapa" role="dialog" aria-labelledby="pcTitulo" hidden>
@@ -996,6 +1000,7 @@ body::after { right: 0; transform: scaleY(-1); }
     porConfirmar: [], // gastos que dejo el agente; no cuentan en los saldos hasta confirmarlos
     verConfirmar: false,
     recordatorios: [], // pendientes libres del Resumen: { id, texto, monto (S/, 0 = sin monto), fecha ('' = sin fecha) }
+    cambios: [], // cambios de Sueldo USD a soles con su tipo de cambio real: { fecha, usd, soles, tc, a }
     entradasInv: [], // dinero que llego de Mundo Inversion para pagar sus compras con tarjeta: { fecha, monto, moneda, cuenta }
     c4Anio: 0, c4Ciclo: null, // año a la vista y ciclo tocado ('2027-01': el que empieza en enero)
     recibir: null, // 'yape' o 'plin': ventana para registrar lo que llega de Sueldo USD
@@ -1678,7 +1683,7 @@ body::after { right: 0; transform: scaleY(-1); }
         cont.appendChild(h('div', { class: 'tj ficha inmediato', 'data-t': t, style: '--c: var(--c' + (i + 1) + ')' },
           h('div', { class: 'ficha-head' },
             h('span', { class: 'tj-nombre' }, h('span', { class: 'dot' }), h('span', { text: state.nombres[i] })),
-            h('span', { class: 'pill', text: t === 't6' ? 'Sale de Ahorros BCP' : 'Sale de Ahorros Interbank' })),
+            h('span', { class: 'pill', text: t === 't6' ? 'Sale de Sueldo PEN' : 'Sale de Ahorros Interbank' })),
           h('div', { class: 'ficha-pie' }, h('div', { class: 'pie-fila' },
             h('div', { class: 'pie-txt' }, h('span', { class: 'eyebrow', text: 'Gastado este periodo' }), h('span', { class: 'num', text: dinero(mes, 'PEN') })),
             h('button', { type: 'button', class: 'btn ver-capas', 'data-t': t, 'data-ini': 'hoy', text: 'Por capa' })))));
@@ -2180,7 +2185,7 @@ body::after { right: 0; transform: scaleY(-1); }
   }
   function datosActuales() {
     return { ingresos: state.ingresos, cuentas: state.cuentas, previstos: PREVISTOS, ingresoFijo: INGRESO_FIJO,
-      topes: { capa3: TOPE_CAPA3, restaurantes: TOPE_RESTAURANTES }, tc: state.config.tc, pagados: state.pagados, recordatorios: state.recordatorios, entradasInv: state.entradasInv };
+      topes: { capa3: TOPE_CAPA3, restaurantes: TOPE_RESTAURANTES }, tc: state.config.tc, pagados: state.pagados, recordatorios: state.recordatorios, entradasInv: state.entradasInv, cambios: state.cambios };
   }
   function aplicarDatos(d) {
     var topes = d.topes || {};
@@ -2196,6 +2201,7 @@ body::after { right: 0; transform: scaleY(-1); }
     state.pagados = d.pagados || {};
     state.recordatorios = d.recordatorios || [];
     state.entradasInv = d.entradasInv || [];
+    state.cambios = d.cambios || [];
   }
   // Se llama al final de cada render: si algo cambio, lo sube. Solo con la nube ya cargada,
   // para no pisar tus datos con un estado vacio.
@@ -2439,8 +2445,24 @@ body::after { right: 0; transform: scaleY(-1); }
     $('prSoles').value = ''; $('prTc').value = state.config.tc; $('prMsg').textContent = '';
     if (inv) $('prDolares').textContent = 'No cuenta como ingreso. Luego márcalo en el puente entre mundos.';
     else calcularRecibir();
+    renderCambios(inv);
     render();
     $('prSoles').focus();
+  }
+  // Historial de cambios a soles: tipo de cambio promedio del ciclo y los ultimos cambios
+  function renderCambios(ocultar) {
+    var cont = $('prHist'), ini = ymd(inicioPeriodo(new Date()));
+    cont.textContent = '';
+    if (ocultar || !state.cambios.length) return;
+    var ciclo = state.cambios.filter(function (x) { return x.fecha >= ini; });
+    var usd = ciclo.reduce(function (s, x) { return s + x.usd; }, 0), sol = ciclo.reduce(function (s, x) { return s + x.soles; }, 0);
+    cont.appendChild(h('p', { class: 'hint', text: ciclo.length ? 'Este ciclo cambiaste ' + dinero(usd, 'USD') + ' a ' + dinero(sol, 'PEN') + ', a un tipo de cambio promedio de ' + (sol / usd).toFixed(3) + '.' : 'Este ciclo aún no cambias dólares.' }));
+    var ul = h('ul', { class: 'filas' });
+    state.cambios.slice(-8).reverse().forEach(function (x) {
+      ul.appendChild(h('li', null, h('span', { text: fmtDia.format(deYmd(x.fecha)) + (x.a === 'plin' ? ' · Plin' : '') }),
+        h('span', { class: 'num', text: dinero(x.usd, 'USD') + ' → ' + dinero(x.soles, 'PEN') + ' · ' + x.tc.toFixed(3) })));
+    });
+    cont.appendChild(ul);
   }
   function dolaresRecibir() {
     var soles = parseFloat($('prSoles').value), tc = parseFloat($('prTc').value);
@@ -2467,12 +2489,13 @@ body::after { right: 0; transform: scaleY(-1); }
     }
     if (!usd) { $('prMsg').textContent = 'Escribe los soles y el tipo de cambio.'; return; }
     if (usd > state.cuentas.operativa.USD) { $('prMsg').textContent = 'No alcanza: Sueldo USD tiene ' + dinero(state.cuentas.operativa.USD, 'USD') + '.'; return; }
-    var antes = JSON.stringify(state.cuentas);
+    var antes = JSON.stringify(state.cuentas), nc = state.cambios.length;
     moverSaldo('operativa', 'USD', -usd);
     moverSaldo(t, 'PEN', soles);
+    state.cambios.push({ fecha: ymd(new Date()), usd: usd, soles: soles, tc: parseFloat($('prTc').value), a: t });
     state.recibir = null;
     render();
-    avisar(dinero(soles, 'PEN') + ' recibidos por ' + dinero(usd, 'USD') + '.', function () { state.cuentas = JSON.parse(antes); render(); });
+    avisar(dinero(soles, 'PEN') + ' recibidos por ' + dinero(usd, 'USD') + '.', function () { state.cuentas = JSON.parse(antes); state.cambios.length = nc; render(); });
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
