@@ -1104,6 +1104,7 @@ body::after { right: 0; transform: scaleY(-1); }
   // la Reserva y los bolsillos. Si ese sueldo aun no llega, los estados no se restan; tampoco el ciclo
   // abierto: los paga un sueldo futuro. Contra 2 meses de gastos basicos.
   function etiquetaColchon() { return 'Colchón (' + Math.round(COLCHON_PCT * 100) + '%)'; }
+  function enUSD(n) { return dinero(convA(n, state.moneda, 'USD'), 'USD'); } // el colchon vive en Sueldo USD: siempre en dolares
   function colchon() {
     var pm = promMensual(), tope = (pm[1] + pm[2]) * COLCHON_MESES;
     var ini = inicioPeriodo(new Date()), rec = fijoRecibido(ymd(ini), ymd(finPeriodo(ini)));
@@ -1301,15 +1302,15 @@ body::after { right: 0; transform: scaleY(-1); }
     $('popRecibir').hidden = !state.recibir;
     var hoyD = new Date(), col = colchon(), pm = promMensual();
     filas($('cColFilas'), [
-      ['Tus 3 cuentas', dinero(col.total)],
-      ['Tarjetas por pagar', '− ' + dinero(col.deuda)],
-      ['Reserva', '− ' + dinero(col.reserva)],
-      ['Bolsillos', '− ' + dinero(col.bolsillos)],
-      ['Colchón', dinero(col.saldo), true]
+      ['Tus 3 cuentas', enUSD(col.total)],
+      ['Tarjetas por pagar', '− ' + enUSD(col.deuda)],
+      ['Reserva', '− ' + enUSD(col.reserva)],
+      ['Bolsillos', '− ' + enUSD(col.bolsillos)],
+      ['Colchón', enUSD(col.saldo), true]
     ]);
     var pctCol = col.tope > 0 ? Math.max(0, col.saldo) / col.tope * 100 : 0;
     $('cColBar').style.width = Math.min(100, pctCol).toFixed(1) + '%';
-    $('cColPct').textContent = Math.round(pctCol) + '% de ' + dinero(col.tope) + ' (2 meses de gastos básicos)';
+    $('cColPct').textContent = Math.round(pctCol) + '% de ' + enUSD(col.tope) + ' (2 meses de gastos básicos)';
     CUENTAS.forEach(function (d) {
       var t = d.tipo, c = state.cuentas[t];
       $('cuentas').querySelectorAll('[data-c="' + t + '"]').forEach(function (el) {
@@ -1572,10 +1573,10 @@ body::after { right: 0; transform: scaleY(-1); }
     var rc = $('rColchon');
     rc.textContent = '';
     rc.appendChild(h('div', { class: 'capa' },
-      h('div', { class: 'capa-head' }, h('b', { text: 'Colchón' }), h('span', { class: 'num', text: dinero(col.saldo) })),
+      h('div', { class: 'capa-head' }, h('b', { text: 'Colchón' }), h('span', { class: 'num', text: enUSD(col.saldo) })),
       h('div', { class: 'barra' }, h('i', { style: 'width:' + Math.min(100, pctCol).toFixed(1) + '%' })),
-      h('small', { text: col.lleno ? 'Lleno: ya tienes 2 meses de gastos básicos (' + dinero(col.tope) + ').'
-        : Math.round(pctCol) + '% de ' + dinero(col.tope) + ' (2 meses de gastos básicos). Aparta el ' + Math.round(COLCHON_PCT * 100) + '% de cada ingreso.' })));
+      h('small', { text: col.lleno ? 'Lleno: ya tienes 2 meses de gastos básicos (' + enUSD(col.tope) + ').'
+        : Math.round(pctCol) + '% de ' + enUSD(col.tope) + ' (2 meses de gastos básicos). Aparta el ' + Math.round(COLCHON_PCT * 100) + '% de cada ingreso.' })));
     if (costo > 0) rc.appendChild(h('p', { class: 'hint', text: 'Tu ingreso fijo cubre el ' + Math.round(conv(fe.monto, fe.moneda) / costo * 100) +
       '% de tu costo de vida (' + dinero(costo) + ' al mes, promedio de 90 días más lo que apartas para la capa 4).' }));
 
